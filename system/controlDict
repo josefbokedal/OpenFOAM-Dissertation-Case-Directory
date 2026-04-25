@@ -1,0 +1,256 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2506                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      controlDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+application     simpleFoam;
+
+startFrom       startTime;
+// startFrom       latestTime;
+
+startTime       0;
+// startTime       latestTime;
+
+stopAt          endTime;
+
+writeAtEnd      yes; // ADDED THIS - REMOVE IF NOT WORKING
+
+endTime         9000; // was 2
+
+deltaT          1;
+
+writeControl    timeStep;
+
+writeInterval   3000;
+
+purgeWrite      0;
+
+writeFormat     binary; // was binary first, but had on ascii for a while
+
+writePrecision  6;
+
+fileHandler collated; // Not there before so remove if a problem!
+
+writeCompression off;
+
+timeFormat      general;
+
+timePrecision   6;
+
+runTimeModifiable true;
+
+
+functions
+{
+    dragForce
+    {
+        // type            forceCoeffsIncompressible;
+        type            forceCoeffs;
+        libs            ("libforces.so");
+        
+        patches         ("assistant");   // geometry patch name(s)
+        
+        // Field names
+        pName           p;
+        UName           U;
+        // rhoName         rho;                    // for incompressible, rho is 1 by default
+        
+        // Reference values (adjust for your geometry)
+        rho             rhoInf;
+        rhoInf          1.225;                  // free stream density (kg/m^3) — if relevant
+        magUInf         31.2928;                     // free stream velocity magnitude
+        lRef            0.797974;     // or use height which is 1.60189            // length reference (m)
+        Aref            1.17109;    // 6.718339 m^2 before     //  3.52904 m^2 before          // reference area (m^2)
+        
+        // CofR            (0 0 0);              // centre of rotation (if needed)
+        
+
+        // Coordinate System
+        origin          (0 0 0);  // The point used for moment calculations
+        coordinateSystem
+        {
+            type    cartesian;
+            origin  (0 0 0);
+            rotation
+            {
+                type    axes;
+                e3      (0 0 1); // Lift direction (Z)
+                e1      (1 0 0); // Drag direction (X)
+            }
+        }
+        
+        // dragDir         (1 0 0);                // drag direction
+        // liftDir         (0 0 1);                // lift direction
+
+        writeControl    timeStep; 
+        writeInterval   50;  
+
+        log             true;         
+    }
+
+    frontalArea
+    {
+        type            coded;
+        libs            (utilityFunctionObjects);
+        name            calculateFrontalArea;
+
+        // Add these two lines:
+        executeControl  runTime;
+        executeInterval 100000; // A number larger than your endTime
+
+        codeWrite
+        #{
+            // Access the mesh correctly using the member function
+            const polyMesh& pMesh = mesh(); 
+            label patchID = pMesh.boundaryMesh().findPatchID("assistant");
+
+            if (patchID != -1)
+            {
+                const polyPatch& pp = pMesh.boundaryMesh()[patchID];
+                const vector flowDir(1, 0, 0); 
+                
+                scalar localProjectedArea = 0.0;
+
+                // Use the faceAreas() method from the polyPatch
+                const vectorField& S = pp.faceAreas();
+
+                forAll(S, facei)
+                {
+                    scalar dot = S[facei] & flowDir;
+                    if (dot > 0)
+                    {
+                        localProjectedArea += dot;
+                    }
+                }
+
+                // Global sum for parallel runs
+                scalar totalArea = localProjectedArea;
+                reduce(totalArea, sumOp<scalar>());
+
+                Info<< "\n---> Calculated Frontal Area (Aref) for 'assistant': " 
+                    << totalArea << " m^2" << endl;
+            }
+            else
+            {
+                Info<< "\n---> Warning: Patch 'assistant' not found!" << endl;
+            }
+        #};
+    }
+
+    yPlus
+    {
+        type            yPlus;
+        libs            ("libfieldFunctionObjects.so");
+
+        writeControl    writeTime;   // or timeStep / runTime
+        // writeInterval   200;
+        patches         ("assistant");
+
+        log             true;
+        // writeFields     ()
+    }
+
+    vorticity
+    {
+        type            vorticity;
+        libs            ("libfieldFunctionObjects.so");
+
+        executeControl  timeStep;     // compute every iteration
+        executeInterval 50;
+
+        writeControl    writeTime;    // only write when solver writes
+    }
+
+    ProbeMonitoring
+    {
+        type            probes;
+        libs            (sampling);
+        
+        // How often to write (every iteration or every writeInterval)
+        writeControl    timeStep; 
+        writeInterval   50; // WAS AT 1
+
+        // Fields to monitor
+        fields          (p U vorticity);
+
+        // Coordinates for the probes (Adjust these based on your car's position!)
+        // Based on your bounding box, x=3.8 is the rear of the car.
+        probeLocations
+        (
+            // Old geometry
+                // (-0.05 0 0.5)
+                // (-0.05 0.1 0.5)
+                // (-0.01 0.1 0.5)
+                // (-0.01 0.4 0.5)
+                // (-0.01 0.95 0.5)
+                // (1.5 0.95 0.5)
+                // (4.0 0.85 0.85)
+                // (4.0 0.1 0.85)
+                // (4.0 0 0.5)
+                // (6.0 0 0.5)
+
+            // New geometry
+            // FOR CAR
+        // Front of car
+        (1.39 0.125 0.669)
+        (1.39 0.57 0.669)
+
+        // Side of car
+        (1.5 0.695 0.669)
+        (3.9 0.695 0.669)
+
+        // Round the corner, back of car
+        (4.13 0.62 0.669)
+
+        // WAKE REGION
+        (4.50 0.34 0.38)
+        (5.15 0.34 0.38)
+
+        // // Side of front of assistant on top of car
+        // (1.64 -0.35 0.9)
+
+        // // Side of back of assistant on top of car
+        // (3.49 -0.35 0.9)
+        );
+    }
+
+      Qcriterion
+    {
+        type            Q;
+        libs            (FieldFunctionObjects);
+        executeControl  writeTime;
+        writeControl    writeTime;     // writes at normal write intervals
+    }  
+
+    Lamda2Criterion
+    {
+        type            Lambda2;
+        libs            (FieldFunctionObjects);
+        executeControl  writeTime;
+        writeControl    writeTime;     // writes at normal write intervals
+    }  
+
+}
+
+
+
+writeFields
+(
+    U
+    p
+);
+
+
+
+// ************************************************************************* //

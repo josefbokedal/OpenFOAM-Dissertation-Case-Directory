@@ -1,0 +1,110 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2506                                |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvSchemes;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+ddtSchemes
+{
+    default         steadyState;
+}
+
+// gradSchemes
+// {
+//     default         Gauss linear;
+//     grad(U)         cellLimited Gauss linear 1;
+// }
+
+gradSchemes
+{
+    default cellLimited Gauss linear 1;
+}
+
+divSchemes
+{
+    default         none;
+
+    // Switch from linearUpwindV to upwind for initial stability
+    div(phi,U)      bounded Gauss upwind; 
+
+    turbulence      bounded Gauss upwind;
+    div(phi,k)      $turbulence;
+    div(phi,omega)  $turbulence;
+
+    div((nuEff*dev2(T(grad(U))))) Gauss linear;
+}
+
+// divSchemes
+// {
+//     default         none;
+
+//     // Switch from linearUpwindV to upwind for initial stability
+//     div(phi,U)      bounded Gauss upwind; 
+
+//     turbulence      Guass linearUpwind grad (U);
+//     div(phi,k)      Guass linearUpwind grad (omega);
+//     div(phi,omega)  Guass linearUpwind grad (omega);
+
+//     div((nuEff*dev2(T(grad(U))))) Gauss linear;
+// }
+
+laplacianSchemes
+{
+    // 'limited 0.5' is more stable than 'corrected' for high non-orthogonality
+    default         Gauss linear limited 0.3;
+}
+
+// TRY REDUCING LAPLACIAN FURTHER IF CONVERGENCE DOES NOT HAPPEN
+
+snGradSchemes
+{
+    // Matches the laplacian damping
+    default         limited 0.3;
+}
+
+
+// divSchemes
+// {
+//     default         none;
+
+//     div(phi,U)      bounded Gauss linearUpwindV grad(U);
+
+//     turbulence      bounded Gauss upwind;
+//     div(phi,k)      $turbulence;
+//     div(phi,omega)  $turbulence;
+
+//     div((nuEff*dev2(T(grad(U))))) Gauss linear;
+// }
+
+// laplacianSchemes
+// {
+//     default         Gauss linear corrected;
+// }
+
+interpolationSchemes
+{
+    default         linear;
+}
+
+// snGradSchemes
+// {
+//     default         corrected;
+// }
+
+wallDist
+{
+    method          meshWave;
+}
+
+
+// ************************************************************************* //
